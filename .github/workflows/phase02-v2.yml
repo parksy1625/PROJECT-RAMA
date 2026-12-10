@@ -1,0 +1,42 @@
+name: Phase 02 V0.2 RAMA neurons
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/phase02-v2.yml'
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        n: [64, 128, 256, 512]
+        seed: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - name: Checkout SHA-256 repository
+        env:
+          TARGET_COMMIT: ${{ github.sha }}
+        run: |
+          git init --object-format=sha256
+          git remote add origin https://github.com/parksy1625/PROJECT-RAMA.git
+          git fetch --depth=1 origin "$TARGET_COMMIT"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$TARGET_COMMIT"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: python phase02_v2/neuron_benchmark.py --n ${{ matrix.n }} --seed ${{ matrix.seed }}
+      - if: matrix.n == 128
+        run: python phase02_v2/neuron_benchmark.py --n 128 --seed ${{ matrix.seed }} --budget 0.5
+      - if: matrix.n == 64 && matrix.seed < 5
+        run: python phase02_v2/lm_benchmark.py --seed ${{ matrix.seed }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase02-v2-${{ matrix.n }}-${{ matrix.seed }}
+          path: results/
