@@ -1,0 +1,38 @@
+name: HSM V0.3 adaptive benchmark
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/hsm-v03.yml'
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        n: [64, 128, 256]
+        seed: [0, 1, 2, 3, 4]
+    steps:
+      - name: Checkout SHA-256 repository
+        env:
+          TARGET_COMMIT: ${{ github.sha }}
+        run: |
+          git init --object-format=sha256
+          git remote add origin https://github.com/parksy1625/PROJECT-RAMA.git
+          git fetch --depth=1 origin "$TARGET_COMMIT"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$TARGET_COMMIT"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: python phase03/benchmark_v03.py --n ${{ matrix.n }} --seed ${{ matrix.seed }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v03-${{ matrix.n }}-${{ matrix.seed }}
+          path: results/
