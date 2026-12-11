@@ -1,0 +1,38 @@
+name: Phase 03 V0.4 binding memory
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/phase03-v4.yml'
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        kind: [attention, a3, a17, a18, a19, a20, a21, a22, a23, a24]
+        seed: [0, 1, 2]
+    steps:
+      - name: Checkout SHA-256 repository
+        env:
+          TARGET_COMMIT: ${{ github.sha }}
+        run: |
+          git init --object-format=sha256
+          git remote add origin https://github.com/parksy1625/PROJECT-RAMA.git
+          git fetch --depth=1 origin "$TARGET_COMMIT"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$TARGET_COMMIT"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: python phase03_v4/benchmark.py --kind ${{ matrix.kind }} --seed ${{ matrix.seed }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase03-v4-${{ matrix.kind }}-${{ matrix.seed }}
+          path: results/
