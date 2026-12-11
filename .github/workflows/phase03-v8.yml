@@ -1,0 +1,38 @@
+name: Phase 03 V0.8 PDM
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/phase03-v8.yml']
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        kind: [attention, attention_recency, a41, a49, a50, a51, a52, a53, a54, a55, a56]
+        seed: [0, 1, 2]
+        task: [retrieval, latest]
+    steps:
+      - name: Checkout SHA-256 repository
+        env:
+          TARGET_COMMIT: ${{ github.sha }}
+        run: |
+          git init --object-format=sha256
+          git remote add origin https://github.com/parksy1625/PROJECT-RAMA.git
+          git fetch --depth=1 origin "$TARGET_COMMIT"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$TARGET_COMMIT"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: python phase03_v8/benchmark.py --kind ${{ matrix.kind }} --seed ${{ matrix.seed }} --task ${{ matrix.task }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase03-v8-${{ matrix.kind }}-${{ matrix.seed }}-${{ matrix.task }}
+          path: results/
