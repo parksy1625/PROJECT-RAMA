@@ -1,0 +1,30 @@
+name: Phase 03 V2.3 HMC
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/phase03-v23.yml']
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [raw, zlib, prototype, budget, residual]
+        seed: [0, 1, 2]
+        task: [structured, random]
+    steps:
+      - run: |
+          git init --object-format=sha256
+          git remote add origin https://github.com/parksy1625/PROJECT-RAMA.git
+          git fetch --depth=1 origin "${{ github.sha }}"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python phase03_v23/benchmark.py --kind ${{ matrix.kind }} --seed ${{ matrix.seed }} --task ${{ matrix.task }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hmc-${{ matrix.kind }}-${{ matrix.seed }}-${{ matrix.task }}
+          path: results/
