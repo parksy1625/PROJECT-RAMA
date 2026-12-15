@@ -1,0 +1,55 @@
+name: Phase 03 V2.9 UME
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/phase03-v29.yml']
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [0, 1, 2]
+        task: [clean, noisy, random]
+    steps:
+      - run: |
+          git init --object-format=sha256
+          git remote add origin https://github.com/parksy1625/PROJECT-RAMA.git
+          git fetch --depth=1 origin "${{ github.sha }}"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: python phase03_v29/benchmark.py --seed ${{ matrix.seed }} --task ${{ matrix.task }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ume-${{ matrix.seed }}-${{ matrix.task }}
+          path: results/
+
+  aggregate:
+    if: always()
+    needs: benchmark
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: collected
+      - run: |
+          python - <<'PY'
+          import json,pathlib,collections
+          rows=[r for p in pathlib.Path('collected').rglob('result.json') for r in json.loads(p.read_text())]
+          groups=collections.defaultdict(list)
+          for r in rows: groups[r['kind'],r['task']].append(r)
+          print('TOTAL',len(rows))
+          for k,rs in sorted(groups.items()):
+              print('SUMMARY',json.dumps(dict(kind=k[0],task=k[1],count=len(rs),metrics={m:sum(r[m] for r in rs)/len(rs) for m in ['bit_accuracy','record_accuracy','weighted_accuracy','total_ratio','codec_ms']})))
+          pathlib.Path('summary.json').write_text(json.dumps(rows))
+          assert len(rows)==54
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aggregate-summary
+          path: summary.json
