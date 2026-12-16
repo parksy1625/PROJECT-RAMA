@@ -1,0 +1,58 @@
+name: Phase 03 V3.6 Quantization-aware Concept Memory
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/phase03-v36.yml']
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [0, 1, 2]
+        task: [structured, noisy, random]
+    steps:
+      - run: |
+          git init --object-format=sha256
+          git remote add origin https://github.com/parksy1625/PROJECT-RAMA.git
+          git fetch --depth=1 origin "${{ github.sha }}"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy==1.26.4 scikit-learn==1.5.2 && pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: python phase03_v36/benchmark.py --seed ${{ matrix.seed }} --task ${{ matrix.task }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: compare-${{ matrix.seed }}-${{ matrix.task }}
+          path: results/
+
+  aggregate:
+    if: always()
+    needs: benchmark
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: collected
+      - run: |
+          python - <<'PY'
+          import json,pathlib,collections
+          rows=[r for p in pathlib.Path('collected').rglob('result.json') for r in json.loads(p.read_text())]
+          groups=collections.defaultdict(list)
+          for r in rows: groups[r['kind'],r['task'],r['bits']].append(r)
+          print('TOTAL',len(rows))
+          for k,rs in sorted(groups.items()):
+              metrics={m:sum(r[m] for r in rs)/len(rs) for m in ['accuracy','exact','bytes','model_bytes','residual_bytes','train_ms','encode_ms','decode_ms']}
+              metrics['raw_fallback_rate']=sum(r['selected']=='raw' for r in rs)/len(rs)
+              metrics['heldout']=sum(r['heldout'] for r in rs)/len(rs) if rs[0]['heldout'] is not None else None
+              print('SUMMARY',json.dumps(dict(kind=k[0],task=k[1],bits=k[2],count=len(rs),metrics=metrics)))
+          pathlib.Path('summary.json').write_text(json.dumps(rows))
+          assert len(rows)==153
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aggregate-summary
+          path: summary.json
