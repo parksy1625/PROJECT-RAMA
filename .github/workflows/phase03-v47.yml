@@ -1,0 +1,50 @@
+name: Phase 03 V4.7 RAMA HAM
+on:
+  push:
+    paths:
+      - 'phase03_v47/**'
+      - '.github/workflows/phase03-v47.yml'
+  workflow_dispatch:
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [0, 1, 2]
+        width: [112, 176]
+        task: [sum, delta, hybrid]
+    steps:
+      - run: |
+          git init --object-format=sha256
+          git remote add origin https://github.com/parksy1625/PROJECT-RAMA.git
+          git fetch --depth=1 origin "${{ github.sha }}"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install numpy
+      - run: python phase03_v47/benchmark.py --seed ${{ matrix.seed }} --task ${{ matrix.task }} --width ${{ matrix.width }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: result-${{ matrix.seed }}-${{ matrix.task }}-${{ matrix.width }}
+          path: results/result.json
+  aggregate:
+    needs: benchmark
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: results
+      - run: |
+          python - <<'PY'
+          import json,glob,statistics
+          rows=[r for f in glob.glob('results/**/result.json',recursive=True) for r in json.load(open(f))]
+          assert len(rows)==2700,len(rows)
+          print('TOTAL',len(rows))
+          for k in sorted({(r['kind'],r['pairs'],r['length'],r['latest'],r['precision']) for r in rows}):
+              rs=[r for r in rows if (r['kind'],r['pairs'],r['length'],r['latest'],r['precision'])==k]
+              assert len(rs)==3
+              print('SUMMARY',json.dumps(dict(kind=k[0],pairs=k[1],length=k[2],latest=k[3],precision=k[4],correct=sum(r['correct'] for r in rs),total=sum(r['total'] for r in rs),seconds=statistics.mean(r['seconds'] for r in rs),rss_kib=max(r['rss_kib'] for r in rs),params=rs[0]['params'])))
+          PY
