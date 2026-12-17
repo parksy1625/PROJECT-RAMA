@@ -107,7 +107,7 @@ for kind in {'attention':['transformer'],'recurrent':['gru'],'rama':['hlm']}[a.t
         qm=copy.deepcopy(m)
         with torch.no_grad():
             for name,p0 in qm.named_parameters():
-                if bits!=32 and name in ['ff.0.weight','ff.2.weight']:
+                if bits!=32 and name.startswith('ff.') and p0.ndim==2:
                     levels=2**(bits-1)-1;scale=p0.abs().amax(1,keepdim=True).clamp_min(1e-8);p0.copy_((p0/scale*levels).round().clamp(-levels,levels)*scale/levels)
             vx,vy=batch(val,256,torch.Generator().manual_seed(123));logits=qm(vx);print('QUANT',json.dumps(dict(kind=kind,width=D,seed=a.seed,bits=bits,loss=F.cross_entropy(logits.flatten(0,1),vy.flatten()).item(),accuracy=(logits.argmax(-1)==vy).float().mean().item())),flush=True)
     blob=bytearray(sum(p.numel()*4 for p in m.parameters()))
