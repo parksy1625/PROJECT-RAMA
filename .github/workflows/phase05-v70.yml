@@ -1,0 +1,31 @@
+name: Phase 05 V7.0 RAMA RSM
+on:
+  push:
+    paths:
+      - 'phase05_v70/**'
+      - '.github/workflows/phase05-v70.yml'
+  workflow_dispatch:
+jobs:
+  benchmark:
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [0, 1, 2]
+        task: [pointer, modular]
+        width: [64, 128]
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          git init --object-format=sha256
+          git remote add origin https://github.com/parksy1625/PROJECT-RAMA.git
+          git fetch --depth=1 origin "${{ github.sha }}"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: python phase05_v70/benchmark.py --seed ${{ matrix.seed }} --task ${{ matrix.task }} --width ${{ matrix.width }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rsm-${{ matrix.seed }}-${{ matrix.task }}-${{ matrix.width }}
+          path: results/result.json
