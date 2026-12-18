@@ -1,0 +1,21 @@
+name: Phase 04 V6.4 RAMA SMM
+on:
+  push:
+    paths:
+      - 'phase04_v64/**'
+      - '.github/workflows/phase04-v64.yml'
+  workflow_dispatch:
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          git init --object-format=sha256
+          git remote add origin https://github.com/parksy1625/PROJECT-RAMA.git
+          git fetch --depth=1 origin "${{ github.sha }}"
+          git checkout --detach FETCH_HEAD
+      - run: python phase04_v64/benchmark.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smm-results
+          path: results/result.json
