@@ -77,7 +77,7 @@ for n in [1024,4096,16384]:
                         chunks.append(struct.pack('<f',scale)+q.tobytes());restored=q.astype(np.float32)*scale
                     else:
                         q=arr.astype('<f2' if precision==16 else '<f4');chunks.append(q.tobytes());restored=q.astype(np.float32)
-                    p.copy_(torch.from_numpy(restored))
+                    p.copy_(torch.from_numpy(np.asarray(restored,dtype=np.float32)).reshape(p.shape))
             weights=b''.join(chunks);pred=predict(m,ids);mask=x!=pred
             delta=((x.astype(np.int16)-pred.astype(np.int16)+128)%256)-128
             zz=np.where(delta>=0,2*delta,-2*delta-1).astype(np.uint8)
