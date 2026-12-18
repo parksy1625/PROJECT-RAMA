@@ -1,0 +1,26 @@
+name: Phase 04 V6.5 RAMA EIM
+on:
+  push:
+    paths:
+      - 'phase04_v65/**'
+      - '.github/workflows/phase04-v65.yml'
+  workflow_dispatch:
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          git init --object-format=sha256
+          git remote add origin https://github.com/parksy1625/PROJECT-RAMA.git
+          git fetch --depth=1 origin "${{ github.sha }}"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install numpy
+      - run: python phase04_v65/benchmark.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eim-results
+          path: results/result.json
