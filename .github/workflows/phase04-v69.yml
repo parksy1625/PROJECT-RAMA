@@ -1,0 +1,29 @@
+name: Phase 04 V6.9 RAMA Memory Final
+on:
+  push:
+    paths:
+      - 'phase04_v69/**'
+      - '.github/workflows/phase04-v69.yml'
+  workflow_dispatch:
+jobs:
+  benchmark:
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [0, 1, 2]
+        task: [structured, noisy, drift, random]
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          git init --object-format=sha256
+          git remote add origin https://github.com/parksy1625/PROJECT-RAMA.git
+          git fetch --depth=1 origin "${{ github.sha }}"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python phase04_v69/benchmark.py --seed ${{ matrix.seed }} --task ${{ matrix.task }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: memory-final-${{ matrix.seed }}-${{ matrix.task }}
+          path: results/result.json
