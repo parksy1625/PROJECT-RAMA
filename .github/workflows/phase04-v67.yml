@@ -1,0 +1,25 @@
+name: Phase 04 V6.7 RAMA UMM
+on:
+  push:
+    paths:
+      - 'phase04_v67/**'
+      - '.github/workflows/phase04-v67.yml'
+  workflow_dispatch:
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          git init --object-format=sha256
+          git remote add origin https://github.com/parksy1625/PROJECT-RAMA.git
+          git fetch --depth=1 origin "${{ github.sha }}"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy
+      - run: python phase04_v67/benchmark.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: umm-results
+          path: results/result.json
