@@ -1,0 +1,50 @@
+name: Phase 03 V5.4 RAMA IMM Final
+on:
+  push:
+    paths:
+      - 'phase03_v54/**'
+      - '.github/workflows/phase03-v54.yml'
+  workflow_dispatch:
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [0, 1, 2]
+        width: [112, 176]
+        task: [attention, recurrent, rama]
+    steps:
+      - run: |
+          git init --object-format=sha256
+          git remote add origin https://github.com/parksy1625/PROJECT-RAMA.git
+          git fetch --depth=1 origin "${{ github.sha }}"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install numpy
+      - run: python phase03_v54/benchmark.py --seed ${{ matrix.seed }} --task ${{ matrix.task }} --width ${{ matrix.width }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: result-${{ matrix.seed }}-${{ matrix.task }}-${{ matrix.width }}
+          path: results/result.json
+  aggregate:
+    needs: benchmark
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: results
+      - run: |
+          python - <<'PY'
+          import json,glob,statistics
+          rows=[r for f in glob.glob('results/**/result.json',recursive=True) for r in json.load(open(f))]
+          assert len(rows)==108,len(rows)
+          print('TOTAL',len(rows))
+          for k in sorted({(r['kind'],r['bits']) for r in rows}):
+              rs=[r for r in rows if (r['kind'],r['bits'])==k]
+              assert len(rs)==3
+              print('SUMMARY',json.dumps(dict(kind=k[0],bits=k[1],metrics={m:statistics.mean(r[m] for r in rs) for m in ['loss','bpb','ppl','accuracy','params','packed_bytes','train_seconds','eval_seconds','logical_state_bytes']})))
+          PY
