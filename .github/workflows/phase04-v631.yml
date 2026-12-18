@@ -1,0 +1,49 @@
+name: Phase 04 V6.3.1 RAMA NPM Delta
+on:
+  push:
+    paths:
+      - 'phase04_v631/**'
+      - '.github/workflows/phase04-v631.yml'
+  workflow_dispatch:
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [0, 1, 2]
+        width: [32, 64]
+        task: [structured, noisy, random]
+    steps:
+      - run: |
+          git init --object-format=sha256
+          git remote add origin https://github.com/parksy1625/PROJECT-RAMA.git
+          git fetch --depth=1 origin "${{ github.sha }}"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install numpy
+      - run: python phase04_v631/benchmark.py --seed ${{ matrix.seed }} --task ${{ matrix.task }} --width ${{ matrix.width }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: result-${{ matrix.seed }}-${{ matrix.task }}-${{ matrix.width }}
+          path: results/result.json
+  aggregate:
+    needs: benchmark
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: results
+      - run: |
+          python - <<'PY'
+          import json,glob,statistics
+          rows=[r for f in glob.glob('results/**/result.json',recursive=True) for r in json.load(open(f))]
+          assert len(rows)==648,len(rows)
+          for k in sorted({(r['task'],r['width'],r['n'],r['k'],r['precision']) for r in rows}):
+              rs=[r for r in rows if (r['task'],r['width'],r['n'],r['k'],r['precision'])==k]
+              assert len(rs)==3 and all(r['exact'] for r in rs)
+              print('SUMMARY',json.dumps(dict(condition=k,metrics={m:statistics.mean(r[m] for r in rs) for m in ['raw_bytes','hmc_bytes','zlib_bytes','prediction_accuracy','ratio','seconds','heldout_accuracy','heldout_mae','model_bytes','neural_bytes','prototype_bytes','delta_bytes','bitmap_bytes']})))
+          PY
