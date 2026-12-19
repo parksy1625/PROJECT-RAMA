@@ -2,7 +2,7 @@ import numpy as np,json
 BUDGET=41024
 class Memory:
     def __init__(self,mode):
-        self.mode=mode; n=4558 if mode=="exact" else 2200
+        self.mode=mode; n=5128 if mode=="exact" else 2056
         self.K=np.full(n,-1,np.int32);self.V=np.zeros(n,np.uint8);self.P=np.zeros(n,np.uint8);self.T=np.zeros(n,np.uint16)
         self.W=np.zeros((64,64),np.float32) if mode!="exact" else np.empty(0,np.float32)
         self.H=np.zeros((64,64),np.uint16) if mode!="exact" else np.empty(0,np.uint16)
