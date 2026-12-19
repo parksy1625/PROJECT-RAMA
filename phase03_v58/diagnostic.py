@@ -75,7 +75,16 @@ def run(kind,d,seed,steps):
             for _ in range(4):
                 x,y=batch(val,vg,length,2);ls.append(float(F.cross_entropy(m(x).flatten(0,1),y.flatten())))
             avg=sum(ls)/len(ls);metrics[str(length)]={"loss":avg,"perplexity":math.exp(avg)}
-    return dict(router=os.getenv("ROUTER","learned"),gradient_mean=sum(gradients)/len(gradients),gradient_max=max(gradients),kind=kind,width=d,seed=seed,parameters=count(m),steps=steps,tokens=steps*1024,train_loss=sum(losses[-20:])/len(losses[-20:]),seconds=elapsed,tokens_per_second=steps*1024/elapsed,causal_error=err,validation=metrics)
+    # Controlled prefix influence: same suffix, different prefix; not a recall accuracy test.
+    influence={}
+    with torch.no_grad():
+        for delay in [128,512,2048,8192]:
+            if kind=="rope" and delay==8192:continue
+            vg=torch.Generator().manual_seed(321)
+            x,_=batch(val,vg,delay,1);z=x.clone();z[:,:16]=torch.randint(vocab,(1,16),generator=vg)
+            a=m(x)[:,-1];b=m(z)[:,-1]
+            influence[str(delay)]=float((a-b).square().mean().sqrt())
+    return dict(prefix_influence=influence,router=os.getenv("ROUTER","learned"),gradient_mean=sum(gradients)/len(gradients),gradient_max=max(gradients),kind=kind,width=d,seed=seed,parameters=count(m),steps=steps,tokens=steps*1024,train_loss=sum(losses[-20:])/len(losses[-20:]),seconds=elapsed,tokens_per_second=steps*1024/elapsed,causal_error=err,validation=metrics)
 if __name__=="__main__":
     target=int(os.getenv("TARGET","1000000"));seed=int(os.getenv("SEED","0"));kind=os.getenv("MODEL","rama");steps=int(os.getenv("STEPS","1000"))
     widths=range(32,1025,16)
