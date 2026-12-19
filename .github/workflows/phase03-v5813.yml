@@ -1,0 +1,64 @@
+name: Phase 03 V5.8.13 Recall
+on:
+  push:
+    branches: [rama-v5.8-hamm]
+    paths:
+      - 'phase03_v58/recall_v5813.py'
+      - '.github/workflows/phase03-v5813.yml'
+  workflow_dispatch:
+jobs:
+  recall:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [rama4, rama8]
+        memory: [binding, protected, context, context_aux]
+        seed: [0, 1, 2]
+    env:
+      MODEL: ${{ matrix.model }}
+      MEMORY: ${{ matrix.memory }}
+      SEED: ${{ matrix.seed }}
+      STEPS: 1000
+      ROUTER: learned
+    steps:
+      - run: |
+          git init --object-format=sha256
+          git remote add origin https://github.com/parksy1625/PROJECT-RAMA.git
+          for attempt in 1 2 3; do
+            git fetch --depth=1 origin "${{ github.sha }}" && break
+            sleep 10
+          done
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: python phase03_v58/recall_v5813.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recall-${{ matrix.model }}-${{ matrix.memory }}-${{ matrix.seed }}
+          path: recall-result.json
+          if-no-files-found: error
+  aggregate:
+    needs: recall
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: results
+      - run: |
+          python - <<'PY'
+          import json,glob,statistics
+          rows=[json.load(open(f)) for f in glob.glob('results/**/recall-result.json',recursive=True)]
+          assert len(rows)==24
+          for key in sorted({(r['model'],r['memory']) for r in rows}):
+              group=[r for r in rows if (r['model'],r['memory'])==key]
+              assert sorted(r['seed'] for r in group)==[0,1,2]
+              print(json.dumps(dict(model=key[0],memory=key[1],parameters=group[0]['parameters'],recall={d:dict(mean=statistics.mean(r['recall'][d]['accuracy'] for r in group),sd=statistics.stdev(r['recall'][d]['accuracy'] for r in group)) for d in group[0]['recall']})))
+              if group[0].get('gate_stats'):
+                  for d in group[0]['gate_stats']:
+                      s={k:sum(r['gate_stats'][d][k] for r in group) for k in ['tp','fp','fn','tn']}
+                      print(json.dumps(dict(model=key[0],memory=key[1],condition=d,gate=s,precision=s['tp']/max(1,s['tp']+s['fp']),recall=s['tp']/max(1,s['tp']+s['fn']))))
+          PY
