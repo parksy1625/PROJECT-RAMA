@@ -8,7 +8,7 @@ on:
 jobs:
   smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - run: |
           git init --object-format=sha256
@@ -20,7 +20,10 @@ jobs:
           python-version: '3.11'
       - run: pip install numpy==2.2.6
       - run: python phase03_v58/benchmark.py
+      - run: python phase03_v58/stress.py
       - uses: actions/upload-artifact@v4
         with:
           name: hamm-smoke
-          path: hamm-smoke.json
+          path: |
+            hamm-smoke.json
+            hamm-stress.json
