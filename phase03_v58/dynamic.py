@@ -5,12 +5,12 @@ def vector(k):
     return np.random.default_rng(k).choice([-1.,1.],64).astype(np.float32)/8
 class Memory:
     def __init__(self,policy):
-        self.policy=policy;self.K=np.full(1400,-1,np.int64);self.V=np.zeros(1400,np.uint8)
-        self.age=np.zeros(1400,np.uint32);self.freq=np.zeros(1400,np.uint16);self.imp=np.zeros(1400,np.uint8)
+        self.policy=policy;self.K=np.full(1284,-1,np.int64);self.V=np.zeros(1284,np.uint8)
+        self.age=np.zeros(1284,np.uint32);self.freq=np.zeros(1284,np.uint16);self.imp=np.zeros(1284,np.uint8)
         self.W=np.zeros((64,64),np.float32);self.H=np.zeros((32,64),np.uint16)
         self.t=0;self.index={}
         self.bytes=sum(a.nbytes for a in [self.K,self.V,self.age,self.freq,self.imp,self.W,self.H])
-        assert self.bytes<=BUDGET
+        assert self.bytes<=BUDGET, (self.bytes,BUDGET)
     def write(self,k,v,important):
         self.t+=1
         z=vector(k);target=np.eye(64,dtype=np.float32)[v]
