@@ -20,10 +20,10 @@ jobs:
           python-version: '3.11'
       - run: pip install numpy==2.2.6
       - run: python phase03_v58/benchmark.py
-      - run: python phase03_v58/residual.py
+      - run: python phase03_v58/router.py
       - uses: actions/upload-artifact@v4
         with:
           name: hamm-smoke
           path: |
             hamm-smoke.json
-            hamm-residual.json
+            hamm-router.json
